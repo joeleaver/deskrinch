@@ -96,7 +96,7 @@ it. Only the project manager writes to Pimble.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `main`: fmt, clippy, `cargo test --workspace`, docs, `cargo deny`, the file-length check, the sharded compositor tests and the systemd scope tests. A run takes about 15–30 minutes.
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`: fmt, clippy, `cargo test --workspace`, docs, `cargo deny`, the file-length check, the sharded compositor tests and the systemd scope tests. A run usually takes 13–30 minutes, though some have taken over an hour.
 
 - **Per PR and per landing:** the same full run. The PR's own green run is the landing gate; there's no batching here. Changes to rinch land through rinch's own batches.
 - **Per release:** nothing extra.
