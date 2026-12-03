@@ -93,3 +93,11 @@ it. Only the project manager writes to Pimble.
 - Phase 2 builds on smithay only. cosmic-comp and niri are GPL-3 reference
   reading; don't copy code from them.
 - Code reaches `main` through a pull request with CI green.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`: fmt, clippy, `cargo test --workspace`, docs, `cargo deny`, the file-length check, the sharded compositor tests and the systemd scope tests. A run usually takes 13–30 minutes, though some have taken over an hour.
+
+- **Per PR and per landing:** the same full run. The PR's own green run is the landing gate; there's no batching here. Changes to rinch land through rinch's own batches.
+- **Per release:** nothing extra.
+- Global rules: `~/.claude/rules/git-autonomy.md`, `batched-ci.md`.
