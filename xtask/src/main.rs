@@ -82,7 +82,8 @@ enum Task {
     /// compositors.
     CompositorTests(compositor_tests::Args),
     /// Print CI's matrix of compositor-test shards, as JSON: each shard's
-    /// name, its compositor, and whether it runs the session tests.
+    /// name, its compositor, and whether it runs the session tests. CI reads
+    /// it from `.github/compositor-shards.json`.
     CompositorShards,
     /// Build the compositor tests' bundle for CI's shards, check it once
     /// unpacked, or name a component in it.

@@ -34,6 +34,14 @@ env:
 #
 # Third-party actions are pinned to a full commit SHA, with the release it is
 # in the comment beside it. The commands are the ones README.md lists.
+#
+# A pull request that changes documentation alone builds and tests nothing.
+# Each job that would asks `.github/actions/docs-only` first and skips its
+# other steps if so: the job itself still runs and passes, under its own
+# name, so a check that branch protection requires is always reported (one
+# left out by `paths-ignore` never is). A step added to one of
+# them needs the condition too, its own or that of a step it asks about by
+# id; the compositor shards' matrix alone is wanted whatever changed.
 jobs:
   fmt:
     name: Formatting
@@ -46,6 +54,33 @@ jobs:
       - uses: ./.github/actions/rust-toolchain
       - run: cargo fmt --all --check
 
+  # The Markdown's formatting, and that its relative links and heading
+  # anchors lead somewhere (`.rumdl.toml`). It fetches no web link, so no
+  # other site's outage fails it.
+  markdown:
+    name: Markdown
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    env:
+      # The release's own archive, held to the SHA-256 written here.
+      RUMDL_VERSION: v0.4.2
+      RUMDL_SHA256: 0e095a6c1f26f59fb9afbd5e330ace2fb6a389f8b04faa808d562d02bd95ea35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install rumdl
+        run: |
+          mkdir "$RUNNER_TEMP/rumdl"
+          cd "$RUNNER_TEMP/rumdl"
+          curl --fail --silent --show-error --location --proto '=https' \
+            --retry 3 --max-time 60 --output rumdl.tar.gz \
+            "https://github.com/rvben/rumdl/releases/download/$RUMDL_VERSION/rumdl-$RUMDL_VERSION-x86_64-unknown-linux-musl.tar.gz"
+          echo "$RUMDL_SHA256  rumdl.tar.gz" | sha256sum --check
+          tar -xzf rumdl.tar.gz rumdl
+          echo "$PWD" >> "$GITHUB_PATH"
+      - run: rumdl check .
+
   clippy:
     name: Clippy
     runs-on: ubuntu-26.04
@@ -54,12 +89,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ./.github/actions/rust-toolchain
+      - uses: ./.github/actions/docs-only
+        id: changes
       - uses: ./.github/actions/build-cache
+        if: steps.changes.outputs.docs-only != 'true'
       - uses: ./.github/actions/apt-packages
+        if: steps.changes.outputs.docs-only != 'true'
         with:
           packages: ${{ env.RINCH_BUILD_PACKAGES }}
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        if: steps.changes.outputs.docs-only != 'true'
 
   test:
     name: Tests
@@ -71,19 +112,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ./.github/actions/rust-toolchain
+      - uses: ./.github/actions/docs-only
+        id: changes
       - uses: ./.github/actions/build-cache
+        if: steps.changes.outputs.docs-only != 'true'
       # The notification service's tests run on private D-Bus daemons and
       # check interoperability with libnotify's notify-send.
       - uses: ./.github/actions/apt-packages
+        if: steps.changes.outputs.docs-only != 'true'
         with:
           packages: dbus-daemon libnotify-bin ${{ env.RINCH_BUILD_PACKAGES }}
       # Every test binary runs, whatever fails before it, so that one run
       # reports every failure.
       - run: cargo test --workspace --locked --no-fail-fast
+        if: steps.changes.outputs.docs-only != 'true'
       # deskrinch-component's other arm: a build with `debug`, where the
       # components answer rinch's DevTools keys.
       - run: cargo test -p deskrinch-component --locked --features debug
+        if: steps.changes.outputs.docs-only != 'true'
 
   # Every crate's documentation, as `cargo doc` builds it: a broken or
   # private intra-doc link, or any other rustdoc warning, fails it.
@@ -95,12 +143,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ./.github/actions/rust-toolchain
+      - uses: ./.github/actions/docs-only
+        id: changes
       - uses: ./.github/actions/build-cache
+        if: steps.changes.outputs.docs-only != 'true'
       - uses: ./.github/actions/apt-packages
+        if: steps.changes.outputs.docs-only != 'true'
         with:
           packages: ${{ env.RINCH_BUILD_PACKAGES }}
       - run: cargo doc --workspace --no-deps --locked
+        if: steps.changes.outputs.docs-only != 'true'
         env:
           RUSTDOCFLAGS: -D warnings
 
@@ -112,12 +166,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ./.github/actions/rust-toolchain
+      - uses: ./.github/actions/docs-only
+        id: changes
       # A prebuilt, checksum-verified cargo-deny at an exact version.
       - uses: taiki-e/install-action@5488ac5a951645ce95062214902ac4b6bc1a1037 # v2.87.32
+        if: steps.changes.outputs.docs-only != 'true'
         with:
           tool: cargo-deny@0.20.2
       - run: cargo deny --locked check
+        if: steps.changes.outputs.docs-only != 'true'
 
   file-length:
     name: Source file length
@@ -127,16 +186,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ./.github/actions/rust-toolchain
+      - uses: ./.github/actions/docs-only
+        id: changes
       - uses: ./.github/actions/build-cache
+        if: steps.changes.outputs.docs-only != 'true'
       - run: cargo xtask file-length
+        if: steps.changes.outputs.docs-only != 'true'
 
   # The window-management and screen-capture crates against real
   # compositors, nested and headless: the versions deskrinch targets, as
   # Ubuntu 26.04 packages them. One job builds everything the suites run,
   # once, into a bundle (`cargo xtask bundle build`); shard jobs, each one
   # compositor's share of the suites (`xtask/src/compositor_tests/shards.rs`,
-  # which this matrix comes from), run it and build nothing.
+  # which this matrix comes from), run it and build nothing. When
+  # documentation alone changed there is no bundle: the shard jobs start all
+  # the same, told so by the build job, and skip every step.
   #
   # The budget, queue time excluded: the build job and the slowest shard
   # together at or under 20 minutes with a warm build cache and 25 with a
@@ -157,39 +223,50 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       CARGO_PROFILE_TEST_DEBUG: line-tables-only
     outputs:
+      docs-only: ${{ steps.changes.outputs.docs-only }}
       bundle: ${{ steps.bundle.outputs.name }}
       shards: ${{ steps.shards.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ./.github/actions/rust-toolchain
+      - uses: ./.github/actions/docs-only
+        id: changes
       # The cache the three compositor jobs that built for themselves shared
       # keeps its name.
       - uses: ./.github/actions/build-cache
+        if: steps.changes.outputs.docs-only != 'true'
         with:
           shared-key: compositor-tests
       - uses: ./.github/actions/apt-packages
+        if: steps.changes.outputs.docs-only != 'true'
         with:
           packages: ${{ env.RINCH_BUILD_PACKAGES }}
       # Named for the run's attempt: a re-run of this job uploads a bundle
       # of its own, and the shards take the name from its output, so a
       # re-run of a shard alone finds the bundle its attempt built.
       - name: Build the bundle
+        if: steps.changes.outputs.docs-only != 'true'
         id: bundle
         run: |
           name="compositor-bundle-${{ github.run_attempt }}.tar.zst"
           cargo xtask bundle build "$RUNNER_TEMP/$name"
           echo "name=$name" >> "$GITHUB_OUTPUT"
+      # Whatever changed: without them the shard jobs would have no matrix,
+      # and the run would fail. The file is `cargo xtask compositor-shards`'s
+      # output, which xtask's test `ci_s_matrix_is_this_one` checks.
       - name: The shards
         id: shards
         run: |
-          matrix=$(cargo xtask compositor-shards)
+          matrix=$(cat .github/compositor-shards.json)
           echo "$matrix"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
       # Uploaded as it is, not zipped again (`archive: false`): it is
       # compressed already, and a zip would lose the binaries' modes.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.changes.outputs.docs-only != 'true'
         with:
           path: ${{ runner.temp }}/${{ steps.bundle.outputs.name }}
           archive: false
@@ -224,17 +301,21 @@ jobs:
       # `bundle check` proves it with ldd before anything runs.
       RINCH_RUN_PACKAGES: libxdo3
       BUNDLE: ${{ needs.compositor-build.outputs.bundle }}
+      DOCS_ONLY: ${{ needs.compositor-build.outputs.docs-only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.DOCS_ONLY != 'true'
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.DOCS_ONLY != 'true'
         with:
           name: ${{ env.BUNDLE }}
           path: ${{ runner.temp }}
       # At the workspace root: the tests run xtask by the path compiled into
       # them, which `bundle check` holds the bundle to.
       - name: Unpack the bundle
+        if: env.DOCS_ONLY != 'true'
         run: tar --use-compress-program=zstd -xf "$RUNNER_TEMP/$BUNDLE"
       # The steps after the compositor tests that run when those failed ask
       # for these two by id: they run on a compositor that was installed (and
@@ -242,11 +323,13 @@ jobs:
       # every test of theirs would fail for want of a compositor and bury
       # the one real error.
       - id: packages
+        if: env.DOCS_ONLY != 'true'
         uses: ./.github/actions/apt-packages
         with:
           packages: ${{ fromJSON(env.COMPOSITOR_PACKAGES)[matrix.compositor] }} ${{ env.RINCH_RUN_PACKAGES }}
           xtask: target/debug/xtask
       - name: Show the ${{ matrix.compositor }} version tested
+        if: env.DOCS_ONLY != 'true'
         env:
           COMPOSITOR: ${{ matrix.compositor }}
         # kscreen-doctor has no --version, and starts Qt even to fail: its
@@ -263,7 +346,7 @@ jobs:
       # own CI uses it), rendered to with Mesa's software driver.
       - name: Give KWin a DRM device to render on
         id: drm
-        if: matrix.compositor == 'kwin'
+        if: env.DOCS_ONLY != 'true' && matrix.compositor == 'kwin'
         # KWin's virtual backend opens vgem's primary node (card*), which
         # udev makes root:video once it has seen the device: let it finish
         # first, then open the nodes to the runner's user.
@@ -275,9 +358,11 @@ jobs:
       # Built in this checkout, its files in place, every library its
       # binaries need here; and whether it was built on this runner image.
       - name: Check the bundle
+        if: env.DOCS_ONLY != 'true'
         run: target/debug/xtask bundle check
       # The runner's only DRM device is vgem, which is not a GPU.
       - run: target/debug/xtask compositor-tests --renderer software --prebuilt --shard ${{ matrix.shard }}
+        if: env.DOCS_ONLY != 'true'
       # The real panel, measured once, presenting with rinch's software
       # renderer: a check that measure still reads rinch's frames and
       # renderer lines from a real component. It runs after a failure in the
@@ -325,12 +410,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ./.github/actions/rust-toolchain
+      - uses: ./.github/actions/docs-only
+        id: changes
       - uses: ./.github/actions/build-cache
+        if: steps.changes.outputs.docs-only != 'true'
       - uses: ./.github/actions/apt-packages
+        if: steps.changes.outputs.docs-only != 'true'
         with:
           packages: dbus-user-session
       - name: Start the runner user's systemd instance
+        if: steps.changes.outputs.docs-only != 'true'
         run: |
           sudo loginctl enable-linger "$USER"
           runtime="/run/user/$(id -u)"
@@ -342,6 +433,7 @@ jobs:
           echo "XDG_RUNTIME_DIR=$runtime" >> "$GITHUB_ENV"
           echo "DBUS_SESSION_BUS_ADDRESS=unix:path=$runtime/bus" >> "$GITHUB_ENV"
       - name: Wait for systemd on the user bus
+        if: steps.changes.outputs.docs-only != 'true'
         # The first client starts the socket-activated bus, and systemd
         # connects to it only once it is up.
         run: |
@@ -352,3 +444,4 @@ jobs:
           busctl --user status org.freedesktop.systemd1 > /dev/null
           systemctl --user show --property=Version,SystemState
       - run: cargo xtask systemd-scope-tests
+        if: steps.changes.outputs.docs-only != 'true'

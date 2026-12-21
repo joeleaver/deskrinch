@@ -1,0 +1,5 @@
+# What `rumdl check` holds the repository's Markdown to: its default rules,
+# relative links and heading anchors among them. Web links are not fetched.
+[global]
+# Long lines are left to the writer: commands and tables have them.
+disable = ["MD013"]

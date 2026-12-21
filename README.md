@@ -27,7 +27,16 @@ cargo test --workspace --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 cargo deny --locked check      # cargo install cargo-deny --locked
 cargo xtask file-length
+rumdl check .                  # cargo install rumdl --locked
 ```
+
+A pull request that changes documentation alone (Markdown, `docs/` and
+`.claude/rules/`) needs only the last of these. CI's jobs still run and pass
+for it, but skip their builds and tests. Markdown that a build or a test may
+read counts as code: this README, whose text xtask's tests check, and
+anything under `crates/` or `xtask/`. So does everything when CI cannot tell
+what changed, or when the pull request is not into `main`. The rules are in
+`xtask/src/bin/docs-only/main.rs`.
 
 CI runs them on Ubuntu 26.04, each job within a time limit. A job that
 fails in its "Install system packages" step with "Package servers
@@ -99,7 +108,9 @@ compositor's share of the suites from it, building nothing:
 target/debug/xtask compositor-tests --renderer software --prebuilt --shard kwin-others
 ```
 
-`cargo xtask compositor-shards` prints the shards (CI's matrix), and
+`cargo xtask compositor-shards` prints the shards (CI's matrix, which it
+reads from `.github/compositor-shards.json`: write the output there when
+they change), and
 `--shard NAME` takes one of them. To run a CI failure's shard as CI does,
 build and unpack the bundle first. `--prebuilt` without the archive
 unpacked is an error that says so.

@@ -7,7 +7,9 @@
 //! compositor's rows; so every row under a compositor is in exactly one of
 //! its shards, which the tests below check over the whole table. A
 //! compositor gains a shard here when its suites grow: the workflow takes
-//! its matrix from [`matrix`], and names none itself.
+//! its matrix from `.github/compositor-shards.json`, which is what [`run`]
+//! prints (a test below holds it to that), and names none itself. It is a
+//! file so that a pull request that builds nothing has the same jobs.
 
 use serde::Serialize;
 
@@ -223,6 +225,16 @@ mod tests {
         assert!(
             message.contains("kwin-notifications, kwin-others"),
             "{message}"
+        );
+    }
+
+    #[test]
+    fn ci_s_matrix_is_this_one() {
+        let file = include_str!("../../../.github/compositor-shards.json");
+        assert_eq!(
+            file.trim_end(),
+            matrix(),
+            "run `cargo xtask compositor-shards > .github/compositor-shards.json`"
         );
     }
 
