@@ -103,3 +103,5 @@ it. Only the project manager writes to Pimble.
 - **Docs-only PRs** (Markdown, `docs/`, `.claude/rules/`) skip the builds and tests; every job still reports a pass. `README.md` and anything in `crates/` or `xtask/` count as code, because tests read them. The rules are in `xtask/src/bin/docs-only/main.rs`.
 - **Per release:** nothing extra.
 - Global rules: `~/.claude/rules/git-autonomy.md`, `batched-ci.md`.
+
+A probe.
