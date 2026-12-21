@@ -97,8 +97,9 @@ it. Only the project manager writes to Pimble.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `main`: fmt, clippy, `cargo test --workspace`, docs, `cargo deny`, the file-length check, the sharded compositor tests and the systemd scope tests. A run usually takes 13–30 minutes, though some have taken over an hour.
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`: fmt, clippy, `cargo test --workspace`, docs, `cargo deny`, the file-length check, the Markdown check (`rumdl check .`), the sharded compositor tests and the systemd scope tests. A run usually takes 13–30 minutes, though some have taken over an hour.
 
 - **Per PR and per landing:** the same full run. The PR's own green run is the landing gate; there's no batching here. Changes to rinch land through rinch's own batches.
+- **Docs-only PRs** (Markdown, `docs/`, `.claude/rules/`) skip the builds and tests; every job still reports a pass. `README.md` and anything in `crates/` or `xtask/` count as code, because tests read them. The rules are in `xtask/src/bin/docs-only/main.rs`.
 - **Per release:** nothing extra.
 - Global rules: `~/.claude/rules/git-autonomy.md`, `batched-ci.md`.

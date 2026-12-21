@@ -1,0 +1,1 @@
+{"include":[{"shard":"kwin-notifications","compositor":"kwin","session_tests":true},{"shard":"kwin-others","compositor":"kwin","session_tests":false},{"shard":"sway","compositor":"sway","session_tests":true},{"shard":"labwc","compositor":"labwc","session_tests":true}]}
