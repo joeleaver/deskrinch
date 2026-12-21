@@ -17,7 +17,8 @@ then a smithay compositor. Written in Rust.
 
 One session is the project manager: it makes the decisions, briefs the work,
 reviews every diff, merges, and keeps Pimble current. Implementation is done
-by Opus 5.5 agents at medium effort, one Board card each.
+by agents, one Board card each; the user's global `token-budget.md` rule says
+which model and effort.
 
 If you were dispatched with a brief: do that card, report what you did and
 what you could not verify, and raise a design question instead of deciding
