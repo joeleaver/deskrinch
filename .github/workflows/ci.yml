@@ -39,8 +39,9 @@ env:
 # Each job that would asks `.github/actions/docs-only` first and skips its
 # other steps if so: the job itself still runs and passes, under its own
 # name, so a check that branch protection requires is always reported (one
-# left out by `paths-ignore` never is). Every step after that one carries the
-# condition; one that lacks it runs, which costs time and hides nothing.
+# left out by `paths-ignore` never is). A step added to one of
+# them needs the condition too, its own or that of a step it asks about by
+# id; the compositor shards' matrix alone is wanted whatever changed.
 jobs:
   fmt:
     name: Formatting

@@ -98,8 +98,9 @@ fn no_source_reads_a_file_that_counts_as_documentation() {
     let files: Vec<&str> = listed.split_terminator('\0').collect();
     let sources: Vec<(&str, String)> = files
         .iter()
-        // These tests name documentation they never read.
+        // The program's own tests name documentation they never read.
         .filter(|path| !path.starts_with("xtask/src/bin/docs-only/"))
+        .filter(|path| **path != "xtask/tests/docs_only.rs")
         .filter(|path| {
             let path = Path::new(path);
             path.extension().is_some_and(|is| is == "rs") || path.ends_with("Cargo.toml")
